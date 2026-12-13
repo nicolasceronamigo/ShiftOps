@@ -1,0 +1,41 @@
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark px-3">
+  <a class="navbar-brand" routerLink="/panel">ShiftOps</a>
+
+  <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
+          aria-controls="menu" aria-expanded="false" aria-label="Mostrar u ocultar el menú">
+    <span class="navbar-toggler-icon"></span>
+  </button>
+
+  <div class="collapse navbar-collapse" id="menu">
+    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+      <li class="nav-item">
+        <a class="nav-link" routerLink="/panel" routerLinkActive="active" title="Panel del encargado">Panel</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link" routerLink="/recetas" routerLinkActive="active" title="Recetas y procesos">Recetas</a>
+      </li>
+      @if (auth.rol() === 'ADMINISTRADOR') {
+        <li class="nav-item">
+          <a class="nav-link" routerLink="/vista1" routerLinkActive="active" title="Vista 1 · Proceso esperado">Vista 1</a>
+        </li>
+      }
+      <li class="nav-item">
+        <a class="nav-link" routerLink="/vista2" routerLinkActive="active" title="Vista 2 · Proceso real y comparación">Vista 2</a>
+      </li>
+      @if (auth.rol() === 'ADMINISTRADOR') {
+        <li class="nav-item">
+          <a class="nav-link" routerLink="/configuracion" routerLinkActive="active" title="Estaciones, botones y parámetros">Estaciones y botones</a>
+        </li>
+      }
+      <li class="nav-item">
+        <a class="nav-link" routerLink="/estacion" title="Pantalla de estación (modo kiosko)">Estación</a>
+      </li>
+    </ul>
+
+    <div class="d-flex align-items-center gap-2 text-light small">
+      <span>{{ auth.sesion()?.nombre }}</span>
+      <span class="badge text-bg-secondary">{{ auth.rol() }}</span>
+      <button class="btn btn-sm btn-outline-light" type="button" (click)="auth.logout()">Salir</button>
+    </div>
+  </div>
+</nav>

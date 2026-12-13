@@ -1,0 +1,89 @@
+<div class="container-fluid py-3">
+  <h1 class="h5">Recetas y procesos</h1>
+  @if (mensaje()) { <div class="alert py-2 small" [class.alert-danger]="esError()" [class.alert-info]="!esError()">{{ mensaje() }}</div> }
+
+  <div class="row g-4">
+    <section class="col-lg-4">
+      <h2 class="h6">Productos</h2>
+      <ul class="list-group mb-2">
+        @for (i of items(); track i.id) {
+          <li class="list-group-item d-flex justify-content-between align-items-center" [class.active]="i.id === itemId()"
+              role="button" tabindex="0" (click)="itemId.set(i.id)" (keydown.enter)="itemId.set(i.id)">
+            <span>{{ i.nombre }} @if (!i.activo) { <span class="badge text-bg-secondary">inactivo</span> }</span>
+            <span>
+              <button class="btn btn-sm btn-light" type="button" (click)="alternarItem(i); $event.stopPropagation()">
+                {{ i.activo ? 'Desactivar' : 'Activar' }}</button>
+            </span>
+          </li>
+        }
+      </ul>
+      <form class="input-group input-group-sm" (ngSubmit)="crearItem()">
+        <input class="form-control" name="nuevoItem" [(ngModel)]="nuevoItem" placeholder="Nuevo producto" required />
+        <button class="btn btn-primary">Agregar</button>
+      </form>
+
+      <h2 class="h6 mt-4">Tareas (catálogo)</h2>
+      <table class="table table-hover table-sm align-middle small">
+        <thead><tr><th>Tarea</th><th>Estación</th><th style="width: 90px">Cant. por lote</th></tr></thead>
+        <tbody>
+          @for (t of tareas(); track t.id) {
+            <tr>
+              <td>{{ t.nombre }}</td>
+              <td>{{ estacionDeTarea(t.id) }}</td>
+              <td><input class="form-control form-control-sm" type="number" min="1" [name]="'cl' + t.id"
+                         [ngModel]="t.cantidad_lote" (change)="cambiarLote(t, $event)" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="small text-secondary">«Cantidad por lote» es el máximo de unidades que la estación procesa a la vez: una orden mayor se divide en lotes de ese tamaño.</p>
+      <form class="row g-1" (ngSubmit)="crearTarea()">
+        <div class="col-12"><input class="form-control form-control-sm" name="tNombre" [(ngModel)]="nuevaTarea.nombre" placeholder="Nueva tarea" required /></div>
+        <div class="col-5"><input class="form-control form-control-sm" type="number" min="1" name="tLote" [(ngModel)]="nuevaTarea.cantidad_lote" placeholder="Cant. lote" required /></div>
+        <div class="col-7"><select class="form-select form-select-sm" name="tEst" [(ngModel)]="nuevaTarea.estacion" required>
+          <option [ngValue]="null" disabled>Estación…</option>
+          @for (e of estaciones(); track e.id) { <option [ngValue]="e.id">{{ e.nombre }}</option> }</select></div>
+        <div class="col-12"><button class="btn btn-sm btn-primary">Crear tarea</button></div>
+      </form>
+    </section>
+
+    <section class="col-lg-8">
+      @if (itemActual(); as it) {
+        <h2 class="h6">Proceso de «{{ it.nombre }}»</h2>
+        <table class="table table-hover table-sm align-middle">
+          <thead><tr><th>Paso</th><th>Estación</th><th>Predecesoras</th><th>Agregar predecesora</th><th></th></tr></thead>
+          <tbody>
+            @for (p of pasosDe(it.id); track p.id) {
+              <tr>
+                <td>{{ nombreTarea(p.tarea) }}</td>
+                <td>{{ estacionDeTarea(p.tarea) }}</td>
+                <td>
+                  @for (d of dependenciasDe(p.id); track d.id) {
+                    <span class="badge text-bg-light text-dark border me-1">{{ nombreDePaso(d.tarea_predecesora) }}
+                      <button class="btn-close btn-close-sm ms-1" style="font-size: .5rem" type="button" aria-label="Quitar"
+                              (click)="quitarDependencia(d)"></button></span>
+                  } @empty { <span class="text-secondary small">ninguna (puede iniciar de inmediato)</span> }
+                </td>
+                <td>
+                  <select class="form-select form-select-sm" [name]="'pred' + p.id" (change)="agregarDependencia(p, $event)">
+                    <option value="">Elegir…</option>
+                    @for (o of pasosDe(it.id); track o.id) { @if (o.id !== p.id) { <option [value]="o.id">{{ nombreTarea(o.tarea) }}</option> } }
+                  </select>
+                </td>
+                <td><button class="btn btn-sm btn-outline-danger" type="button" (click)="quitarPaso(p)">Quitar</button></td>
+              </tr>
+            } @empty { <tr><td colspan="5" class="text-secondary">Este producto aún no tiene tareas</td></tr> }
+          </tbody>
+        </table>
+        <form class="row g-2" (ngSubmit)="agregarPaso(it.id)">
+          <div class="col-auto"><select class="form-select form-select-sm" name="pasoTarea" [(ngModel)]="pasoTarea" required>
+            <option [ngValue]="null" disabled>Agregar tarea al proceso…</option>
+            @for (t of tareas(); track t.id) { <option [ngValue]="t.id">{{ t.nombre }} ({{ estacionDeTarea(t.id) }})</option> }</select></div>
+          <div class="col-auto"><button class="btn btn-sm btn-primary">Agregar al proceso</button></div>
+        </form>
+      } @else {
+        <p class="text-secondary">Seleccione un producto para ver y editar su proceso.</p>
+      }
+    </section>
+  </div>
+</div>

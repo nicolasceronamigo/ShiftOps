@@ -1,0 +1,15 @@
+<div class="d-flex align-items-center justify-content-center min-vh-100 bg-dark">
+  <form #f="ngForm" class="card tarjeta-login p-4 shadow" (ngSubmit)="entrar()" novalidate>
+    <h1 class="h4 mb-1">ShiftOps</h1>
+    <p class="text-secondary small mb-3">Posta Digital · inicio de sesión</p>
+    <label class="form-label" for="nombre">Usuario</label>
+    <input id="nombre" class="form-control mb-2" name="nombre" [(ngModel)]="nombre" autocomplete="username" required maxlength="60" #u="ngModel" />
+    @if (u.invalid && u.touched) { <div class="text-danger small mb-2">Ingrese su usuario (máximo 60 caracteres).</div> }
+    <label class="form-label" for="clave">Contraseña</label>
+    <input id="clave" class="form-control mb-3" type="password" name="clave" [(ngModel)]="clave"
+           autocomplete="current-password" required maxlength="128" #c="ngModel" />
+    @if (c.invalid && c.touched) { <div class="text-danger small mb-3">Ingrese su contraseña (máximo 128 caracteres).</div> }
+    @if (error()) { <div class="alert alert-danger py-2 small">{{ error() }}</div> }
+    <button class="btn btn-primary w-100" [disabled]="cargando() || f.invalid">Entrar</button>
+  </form>
+</div>

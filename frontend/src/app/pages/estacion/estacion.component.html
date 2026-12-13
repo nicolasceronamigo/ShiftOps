@@ -1,0 +1,75 @@
+<div class="kiosco">
+  <header class="d-flex justify-content-between align-items-center px-3 py-2">
+    <div><strong>ShiftOps</strong> · Pantalla de estación</div>
+    <div class="small">
+      @if (sinConexion()) { <span class="badge text-bg-danger me-2">Sin conexión con el servidor</span> }
+      @if (tablero(); as t) { Hora del servidor {{ t.hora_servidor | date: 'HH:mm:ss' }} }
+      <button class="btn btn-sm btn-outline-light ms-3" (click)="auth.logout()">Salir</button>
+    </div>
+  </header>
+
+  <main class="columnas">
+    @for (e of tablero()?.estaciones ?? []; track e.id) {
+      <section class="estacion">
+        <div class="cabecera">
+          <h2>{{ e.nombre }}</h2>
+          <span class="tecla">Tecla {{ e.teclas.join(' / ') }}</span>
+        </div>
+
+        <div class="proxima" [class.terminar]="e.proxima_accion === 'TERMINAR'">
+          Próxima pulsación: <strong>{{ e.proxima_accion }}</strong>
+        </div>
+
+        @if (e.en_curso; as l) {
+          <div class="lote en-curso sem-{{ l.semaforo }}">
+            <div class="titulo">{{ l.tarea }} × {{ l.cantidad }}</div>
+            <div class="sub">Orden #{{ l.orden }} · {{ l.item }}</div>
+            <div class="reloj">{{ mmss(l.transcurrido) }} <small>/ {{ mmss(l.esperado) }}</small></div>
+            <div class="estado">{{ l.semaforo }} · {{ porcentaje(l.transcurrido, l.esperado) }} del esperado</div>
+          </div>
+        } @else {
+          <div class="lote vacio">Sin lote en curso</div>
+        }
+
+        <h3>Cola ({{ e.cola.length }})</h3>
+        @for (l of e.cola; track l.id) {
+          <div class="lote" [class.alerta]="l.alerta_cola">
+            <div class="titulo">{{ l.tarea }} × {{ l.cantidad }}</div>
+            <div class="sub">Orden #{{ l.orden }} · espera {{ mmss(l.espera) }}</div>
+          </div>
+        } @empty {
+          <div class="sub">Cola vacía</div>
+        }
+
+        @if (e.tandas?.length) {
+          <h3>Tandas planificadas (próxima hora)</h3>
+          @for (t of e.tandas; track t.insumo + t.franja) {
+            <div class="lote">
+              <div class="titulo">{{ t.item }} · {{ t.porciones }} porciones por tanda</div>
+              <div class="sub">{{ t.franja }} · terminadas {{ t.producidas }} de {{ t.planificadas }}@if (t.en_curso) { · en curso {{ t.en_curso }} } · por iniciar {{ t.pendientes }}
+                @if (t.segundos_por_porcion_esperado) { · {{ t.segundos_por_porcion_esperado }} s por porción }</div>
+            </div>
+          }
+        }
+
+        @for (h of holdingDe(e.id); track h.id) {
+          <div class="lote holding" [class.alerta]="h.segundos_restantes < 60">
+            <div class="titulo">Holding: {{ h.item }} × {{ h.cantidad }}</div>
+            <div class="sub">Hora límite {{ h.hora_merma | date: 'HH:mm:ss' }} · quedan {{ mmss(h.segundos_restantes) }}</div>
+          </div>
+        }
+
+        @if (e.bloqueados.length) {
+          <h3>Esperando tareas previas</h3>
+          @for (l of e.bloqueados; track l.id) {
+            <div class="lote bloqueado">{{ l.tarea }} × {{ l.cantidad }} · orden #{{ l.orden }}</div>
+          }
+        }
+      </section>
+    }
+  </main>
+
+  <footer class="px-3 py-2">
+    {{ aviso() || 'Presione el botón de su estación (teclas 1–4 o F1–F4): la 1.ª pulsación inicia el lote y la 2.ª lo termina.' }}
+  </footer>
+</div>

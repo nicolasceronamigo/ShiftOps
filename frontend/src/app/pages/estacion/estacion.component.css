@@ -1,0 +1,23 @@
+.kiosco { min-height: 100vh; background: #111418; color: #f1f3f5; display: flex; flex-direction: column; }
+header, footer { background: #1b1f24; }
+footer { font-size: 1.05rem; }
+.columnas { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; padding: 12px; }
+.estacion { background: #1b1f24; border-radius: 10px; padding: 12px; }
+.cabecera { display: flex; justify-content: space-between; align-items: baseline; }
+h2 { font-size: 1.6rem; margin: 0; }
+h3 { font-size: .9rem; text-transform: uppercase; color: #9aa4af; margin: 14px 0 6px; }
+.tecla { font-size: .85rem; color: #9aa4af; }
+.proxima { margin: 8px 0; padding: 6px 10px; border-radius: 6px; background: #20452f; }
+.proxima.terminar { background: #5a3d10; }
+.lote { background: #252a31; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; border-left: 6px solid #495057; }
+.lote .titulo { font-weight: 600; font-size: 1.05rem; }
+.lote .sub, .sub { color: #adb5bd; font-size: .85rem; }
+.en-curso .reloj { font-size: 2.4rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.en-curso .reloj small { font-size: 1rem; color: #adb5bd; }
+.en-curso .estado { font-weight: 600; }
+.sem-VERDE { border-left-color: #2fb344; }
+.sem-AMARILLO { border-left-color: #f2c037; }
+.sem-ROJO { border-left-color: #e03131; background: #3a1d1f; }
+.vacio { color: #868e96; }
+.bloqueado { opacity: .45; font-size: .85rem; }
+.alerta { border-left-color: #f76707; }
