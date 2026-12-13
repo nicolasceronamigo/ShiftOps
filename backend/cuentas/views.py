@@ -8,6 +8,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from .serializers import LoginSerializer
+
 
 class LoginView(APIView):
     """POST {nombre, password} → token. Knox guarda solo el hash del token."""
@@ -17,8 +19,13 @@ class LoginView(APIView):
     throttle_scope = "login"
 
     def post(self, request):
-        usuario = authenticate(request, nombre=request.data.get("nombre", ""),
-                               password=request.data.get("password", ""))
+        datos = LoginSerializer(data=request.data)
+        if not datos.is_valid():
+            # Entrada vacía, de tipo incorrecto o demasiado larga: se rechaza sin consultar la base de datos.
+            return Response({"detail": "Datos de inicio de sesión no válidos", "errores": datos.errors},
+                            status=status.HTTP_400_BAD_REQUEST)
+        usuario = authenticate(request, nombre=datos.validated_data["nombre"],
+                               password=datos.validated_data["password"])
         if usuario is None or not usuario.is_active:
             return Response({"detail": "Usuario o contraseña incorrectos"}, status=status.HTTP_400_BAD_REQUEST)
         _, token = AuthToken.objects.create(usuario)

@@ -25,11 +25,12 @@ backend/
   analisis/      Resumen_Estadistico y cálculos con pruebas unitarias (RF-07 a RF-12, RF-15, RNF-08)
   analisis/analizador.py    AnalizadorProceso: punto de entrada del análisis
   bitacora/      Bitacora_Evento, de solo inserción, con el usuario de cada corrección (RF-06, RNF-05)
-scripts/         respaldo diario con mysqldump (Linux y Windows)
+scripts/         respaldo diario con mysqldump (Linux y Windows) y cs05_desde_cero.py (prueba CS-05)
 pruebas_e2e/     prueba de integración de punta a punta con navegador (Playwright)
 frontend/
   src/app/core/  sesión, token, guard por rol, servicio de la API
-  src/app/pages/ login, estación, panel del encargado, recetas, Vista 1, Vista 2, estaciones y botones
+  src/app/components/ navbar (menú por rol, se pliega en pantallas angostas)
+  src/app/pages/ login, estación, panel del encargado, recetas, Vista 1, Vista 2, estaciones y botones (cada una con .ts, .html y .css)
 ```
 
 ## 1. Base de datos (MySQL)
@@ -53,7 +54,7 @@ python -m venv .venv
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py cargar_demo          # estaciones, botones 1–4, recetas, tiempos, insumo y usuarios de prueba
-python manage.py test                 # 144 pruebas, incluidas PF-01 (CP-01 a CP-05) y PS-01 (CS-01 a CS-04)
+python manage.py test                 # 167 pruebas, incluidas PF-01 (CP-01 a CP-05), PS-01 (CS-01 a CS-04) y las validaciones de entrada
 python manage.py runserver            # API en http://localhost:8000/api/
 ```
 
@@ -73,6 +74,17 @@ la aplicación opera con un usuario que no puede modificar ni borrar la bitácor
 python manage.py sql_usuario_app --clave "UnaClaveSegura" > usuario_app.sql
 mysql -u root -p < usuario_app.sql      # crea shiftops_app: SELECT/INSERT en Bitacora_Evento; lectura y escritura en el resto
 ```
+
+Prueba CS-05 completa (genera el SQL, recrea `shiftops_app`, y comprueba que UPDATE y DELETE sobre la bitácora se rechazan; pide la clave de root sin mostrarla):
+
+```bash
+cd backend
+python ../scripts/cs05_desde_cero.py
+```
+
+**Validación de contraseñas:** al crear usuarios con `create_user`, `createsuperuser` o el alta de `/admin`, se exigen los
+validadores de Django (largo mínimo, no común, no solo numérica, no parecida al nombre). Solo `cargar_demo` los omite, porque
+crea cuentas de demostración. El inicio de sesión rechaza usuario de más de 60 caracteres y contraseña de más de 128.
 
 **Respaldo diario:** `scripts/respaldo_mysql.sh` (Linux, con cron) o `scripts/respaldo_mysql.bat` (Windows, con el
 Programador de tareas) generan un `mysqldump` con fecha y conservan 30 días.

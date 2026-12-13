@@ -132,7 +132,10 @@ DATABASES = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {
+        # El modelo Usuario identifica a la persona por «nombre»; sin esta opción el validador revisaría
+        # atributos que no existen (username, email) y no compararía la contraseña con el nombre.
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+        "OPTIONS": {"user_attributes": ("nombre",)},
     },
     {
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
