@@ -1,0 +1,6 @@
+Django==5.2.19
+django-cors-headers==4.9.0
+django-rest-knox==5.1.1
+djangorestframework==3.17.2
+mysqlclient==2.3.2
+openpyxl==3.1.5

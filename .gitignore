@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.sqlite3
+.env
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+ajustes_shiftops.json
