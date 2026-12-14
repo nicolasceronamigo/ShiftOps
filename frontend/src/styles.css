@@ -1,0 +1,6 @@
+/* Estilos globales de ShiftOps (se suman a Bootstrap 5, cargado en angular.json). */
+body { background: #f5f6f8; }
+h1.h5 { margin-bottom: 1rem; font-weight: 600; }
+.card { border-color: #dee2e6; }
+.table > :not(caption) > * > * { vertical-align: middle; }
+.table-responsive { margin-bottom: .5rem; }

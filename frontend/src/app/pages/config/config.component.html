@@ -1,0 +1,61 @@
+<div class="container-fluid py-3">
+  <h1 class="h5">Estaciones, botones y parámetros</h1>
+  @if (mensaje()) { <div class="alert py-2 small" [class.alert-danger]="esError()" [class.alert-info]="!esError()">{{ mensaje() }}</div> }
+
+  <div class="row g-4">
+    <section class="col-lg-7">
+      <h2 class="h6">Estaciones y botones</h2>
+      <table class="table table-hover table-sm align-middle small">
+        <thead><tr><th>Estación</th><th style="width: 90px">Personas</th><th style="width: 120px">Umbral de espera (s)</th><th>Teclas</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          @for (e of estaciones(); track e.id) {
+            <tr>
+              <td>{{ e.nombre }}</td>
+              <td><input class="form-control form-control-sm" type="number" min="1" max="50" [name]="'cap' + e.id" [(ngModel)]="e.capacidad_personal" /></td>
+              <td><input class="form-control form-control-sm" type="number" min="1" [name]="'um' + e.id" [(ngModel)]="e.umbral_alerta_tiempo" /></td>
+              <td>
+                @for (b of botonesDe(e.id); track b.id) {
+                  <span class="badge text-bg-dark me-1">{{ b.tecla_asignada }}
+                    <button class="btn-close btn-close-white ms-1" style="font-size: .5rem" type="button" aria-label="Quitar tecla" (click)="quitarBoton(b)"></button></span>
+                }
+                <select class="form-select form-select-sm d-inline-block w-auto" [name]="'tec' + e.id" (change)="asignarTecla(e, $event)">
+                  <option value="">+ tecla</option>
+                  @for (t of teclasLibres(); track t) { <option [value]="t">{{ t }}</option> }</select>
+              </td>
+              <td>@if (e.activo) { <span class="badge text-bg-success">Activa</span> } @else { <span class="badge text-bg-secondary">Inactiva</span> }</td>
+              <td class="text-nowrap">
+                <button class="btn btn-sm btn-primary me-1" type="button" (click)="guardarEstacion(e)">Guardar</button>
+                <button class="btn btn-sm btn-outline-secondary" type="button" (click)="alternar(e)">{{ e.activo ? 'Desactivar' : 'Activar' }}</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <form class="row g-2 align-items-end small" (ngSubmit)="crearEstacion()">
+        <div class="col-md-5"><label class="form-label mb-0">Nueva estación</label>
+          <input class="form-control form-control-sm" name="nombre" [(ngModel)]="nueva.nombre" required /></div>
+        <div class="col-md-2"><label class="form-label mb-0">Personas</label>
+          <input class="form-control form-control-sm" type="number" min="1" max="50" name="cap" [(ngModel)]="nueva.capacidad_personal" required /></div>
+        <div class="col-md-3"><label class="form-label mb-0">Umbral espera (s)</label>
+          <input class="form-control form-control-sm" type="number" min="1" name="umbral" [(ngModel)]="nueva.umbral_alerta_tiempo" required /></div>
+        <div class="col-md-2"><button class="btn btn-sm btn-primary">Crear</button></div>
+      </form>
+      <p class="small text-secondary mt-2">Cada tecla (1 a 6) pertenece a una sola estación. Una estación con lotes pendientes no puede desactivarse.</p>
+    </section>
+
+    <section class="col-lg-5">
+      <h2 class="h6">Parámetros del sistema</h2>
+      @if (ajustes(); as a) {
+        <form (ngSubmit)="guardarAjustes()">
+          @for (k of claves; track k) {
+            <div class="mb-2"><label class="form-label small mb-0" [attr.for]="k">{{ a.etiquetas[k] }}</label>
+              <div class="input-group input-group-sm"><input class="form-control" type="number" min="0" max="100" step="1" [id]="k" [name]="k" [(ngModel)]="porcentajes[k]" required />
+                <span class="input-group-text">%</span></div></div>
+          }
+          <button class="btn btn-sm btn-primary">Guardar parámetros</button>
+        </form>
+        <p class="small text-secondary mt-2">Los cambios se aplican de inmediato, sin reiniciar el sistema. El límite del verde debe ser menor que el del amarillo.</p>
+      }
+    </section>
+  </div>
+</div>

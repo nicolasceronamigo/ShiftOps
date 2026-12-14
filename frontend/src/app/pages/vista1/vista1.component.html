@@ -1,0 +1,133 @@
+<div class="container-fluid py-3">
+  <h1 class="h5">Vista 1 · Proceso esperado</h1>
+  @if (mensaje()) { <div class="alert py-2 small" [class.alert-danger]="esError()" [class.alert-info]="!esError()">{{ mensaje() }}</div> }
+
+  <!-- Tiempos esperados -->
+  <section class="mb-4">
+    <h2 class="h6">Tiempos esperados por tarea y franja (segundos)</h2>
+    <p class="small text-secondary">Cada tiempo declara su fuente. El tiempo esperado del producto es el camino más largo del proceso respetando las dependencias.</p>
+    @for (p of procesos(); track p.item) {
+      <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between">
+          <strong>{{ p.nombre }}</strong>
+          <span class="small">Producto: <strong>punta {{ mmss(p.total_punta) }}</strong> · <strong>valle {{ mmss(p.total_valle) }}</strong></span>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead><tr><th>Tarea</th><th>Estación</th><th colspan="2">Punta</th><th colspan="2">Valle</th></tr>
+              <tr class="small text-secondary"><th></th><th></th><th>Segundos</th><th>Fuente</th><th>Segundos</th><th>Fuente</th></tr></thead>
+            <tbody>
+              @for (s of p.pasos; track s.tarea_item) {
+                <tr>
+                  <td>{{ s.tarea }}</td><td>{{ s.estacion }}</td>
+                  <td style="width: 110px"><input class="form-control form-control-sm" type="number" min="1" [name]="'p' + s.tarea_item"
+                         [ngModel]="s.punta?.duracion" (change)="guardarTiempo(s, 'PUNTA', $event)" /></td>
+                  <td><select class="form-select form-select-sm" [name]="'fp' + s.tarea_item" [ngModel]="s.punta?.fuente"
+                         (ngModelChange)="guardarFuente(s, 'PUNTA', $event)">
+                    @for (f of fuentes; track f.v) { <option [value]="f.v">{{ f.t }}</option> }</select></td>
+                  <td style="width: 110px"><input class="form-control form-control-sm" type="number" min="1" [name]="'v' + s.tarea_item"
+                         [ngModel]="s.valle?.duracion" (change)="guardarTiempo(s, 'VALLE', $event)" /></td>
+                  <td><select class="form-select form-select-sm" [name]="'fv' + s.tarea_item" [ngModel]="s.valle?.fuente"
+                         (ngModelChange)="guardarFuente(s, 'VALLE', $event)">
+                    @for (f of fuentes; track f.v) { <option [value]="f.v">{{ f.t }}</option> }</select></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    } @empty { <p class="text-secondary">No hay productos con proceso definido.</p> }
+  </section>
+
+  <!-- Insumos -->
+  <section class="mb-4">
+    <h2 class="h6">Insumos (unidad de inventario y reglas de tanda)</h2>
+    <div class="table-responsive">
+      <table class="table table-hover table-sm align-middle small">
+        <thead><tr><th>Código</th><th>Nombre</th><th>Unidad</th><th class="text-end">Porciones por bolsa</th><th class="text-end">Bolsas por parada</th>
+          <th class="text-end">Caducidad (min)</th><th>Tarea que produce</th><th></th></tr></thead>
+        <tbody>
+          @for (i of insumos(); track i.id) {
+            <tr>
+              <td>{{ i.codigo }}</td><td>{{ i.nombre }}</td><td>{{ i.unidad_inventario }}</td>
+              <td class="text-end">{{ i.unidades_por_bolsa }}</td><td class="text-end">{{ i.bolsas_por_parada }}</td>
+              <td class="text-end">{{ i.caducidad_minutos }}</td><td>{{ i.tarea_item_nombre ?? '—' }}</td>
+              <td><button class="btn btn-sm btn-outline-secondary me-1" type="button" (click)="editar(i)">Editar</button>
+                <button class="btn btn-sm btn-outline-danger" type="button" (click)="eliminarInsumo(i)">Eliminar</button></td>
+            </tr>
+          } @empty { <tr><td colspan="8" class="text-secondary">Sin insumos</td></tr> }
+        </tbody>
+      </table>
+    </div>
+    <form class="row g-2 align-items-end small" (ngSubmit)="guardarInsumo()">
+      <div class="col-md-1"><label class="form-label mb-0">Código</label><input class="form-control form-control-sm" name="codigo" [(ngModel)]="ins.codigo" required /></div>
+      <div class="col-md-2"><label class="form-label mb-0">Nombre</label><input class="form-control form-control-sm" name="nombre" [(ngModel)]="ins.nombre" required /></div>
+      <div class="col-md-1"><label class="form-label mb-0">Unidad</label><input class="form-control form-control-sm" name="unidad" [(ngModel)]="ins.unidad_inventario" required /></div>
+      <div class="col-md-1"><label class="form-label mb-0">Porc./bolsa</label><input class="form-control form-control-sm" type="number" min="1" name="upb" [(ngModel)]="ins.unidades_por_bolsa" required /></div>
+      <div class="col-md-1"><label class="form-label mb-0">Bolsas/parada</label><input class="form-control form-control-sm" type="number" min="1" name="bpp" [(ngModel)]="ins.bolsas_por_parada" required /></div>
+      <div class="col-md-1"><label class="form-label mb-0">Caduc. (min)</label><input class="form-control form-control-sm" type="number" min="1" name="cad" [(ngModel)]="ins.caducidad_minutos" required /></div>
+      <div class="col-md-3"><label class="form-label mb-0">Tarea que produce</label>
+        <select class="form-select form-select-sm" name="ti" [(ngModel)]="ins.tarea_item">
+          <option [ngValue]="null">— ninguna —</option>
+          @for (o of opcionesTarea(); track o.id) { <option [ngValue]="o.id">{{ o.nombre }}</option> }</select></div>
+      <div class="col-md-2"><button class="btn btn-sm btn-primary">{{ ins.id ? 'Guardar cambios' : 'Agregar insumo' }}</button>
+        @if (ins.id) { <button class="btn btn-sm btn-link" type="button" (click)="limpiarInsumo()">Cancelar</button> }</div>
+    </form>
+  </section>
+
+  <!-- Proyección -->
+  <section class="mb-4">
+    <h2 class="h6">Proyección por franja horaria, bolsas y tandas</h2>
+    <div class="row g-3 mb-2">
+      <div class="col-lg-6">
+        <label class="form-label small mb-0">Importar proyección (CSV o Excel; columnas: código, nombre, unidad, franja, unidades, inventario entregado opcional)</label>
+        <div class="input-group input-group-sm">
+          <input class="form-control" type="file" accept=".csv,.xlsx" (change)="elegirArchivo($event)" />
+          <button class="btn btn-primary" type="button" [disabled]="!archivo" (click)="importar()">Importar</button>
+        </div>
+        @if (resultado(); as r) {
+          <div class="small mt-1">
+            <span class="badge text-bg-success">{{ r.cargadas }} cargadas</span>
+            <span class="badge text-bg-info ms-1">{{ r.actualizadas }} actualizadas</span>
+            <span class="badge ms-1" [class.text-bg-danger]="r.rechazadas > 0" [class.text-bg-secondary]="r.rechazadas === 0">{{ r.rechazadas }} rechazadas</span>
+            @if (r.errores.length) {
+              <ul class="mt-1 mb-0 text-danger">@for (e of r.errores; track e.fila + e.motivo) { <li>Fila {{ e.fila }}: {{ e.motivo }}</li> }</ul>
+            }
+          </div>
+        }
+      </div>
+      <div class="col-lg-6">
+        <label class="form-label small mb-0">Incremento sobre la proyección (porcentaje)</label>
+        <div class="input-group input-group-sm">
+          <input class="form-control" type="number" min="0" max="100" step="1" name="inc" [(ngModel)]="incrementoPct" />
+          <button class="btn btn-outline-primary" type="button" (click)="calcular()">Recalcular</button>
+          <button class="btn btn-outline-secondary" type="button" (click)="guardarIncremento()">Guardar como valor por defecto</button>
+        </div>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover table-sm align-middle small">
+        <thead><tr><th>Insumo</th><th>Franja</th><th class="text-end">Proyectado (porc.)</th><th class="text-end">Bolsas</th><th class="text-end">Tandas</th>
+          <th class="text-end">Porc. por tanda</th><th class="text-end">Tiempo tanda / por porción (s)</th>
+          <th style="width: 190px">Inventario entregado (bolsas)</th><th class="text-end">Saldo estimado</th></tr></thead>
+        <tbody>
+          @for (f of filas(); track f.proyeccion) {
+            <tr>
+              <td>{{ f.insumo }} · {{ f.nombre }}</td><td>{{ f.franja }}</td>
+              <td class="text-end">{{ f.unidades_proyectadas }}</td><td class="text-end">{{ f.bolsas }}</td>
+              <td class="text-end">{{ f.tandas }}</td><td class="text-end">{{ f.porciones_por_tanda }}</td>
+              <td class="text-end">{{ f.duracion_tanda_esperada ?? '—' }} / {{ f.segundos_por_porcion_esperado ?? '—' }}</td>
+              <td><div class="input-group input-group-sm">
+                <input class="form-control" type="number" min="0" [name]="'inv' + f.proyeccion"
+                       [ngModel]="f.inventario_entregado" (ngModelChange)="entregados[f.proyeccion] = $event" />
+                <button class="btn btn-outline-primary" type="button" (click)="guardarEntregado(f)">Guardar</button></div></td>
+              <td class="text-end">{{ f.saldo_estimado ?? '—' }}</td>
+            </tr>
+          } @empty { <tr><td colspan="9" class="text-secondary">Sin proyección: importe un archivo.</td></tr> }
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-secondary">Bolsas = ⌈proyección × (1 + incremento) ÷ porciones por bolsa⌉; tandas = ⌈bolsas ÷ bolsas por parada⌉.
+      Tiempo por porción = tiempo esperado de la tanda en la franja (punta o valle) ÷ porciones por tanda.</p>
+  </section>
+</div>

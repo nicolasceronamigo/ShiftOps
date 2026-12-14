@@ -1,0 +1,197 @@
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap align-items-end gap-3 mb-2">
+    <h1 class="h5 mb-0">Vista 2 · Proceso real y comparación</h1>
+    <div><label class="form-label small mb-0">Fecha</label>
+      <input class="form-control form-control-sm" type="date" name="fecha" [(ngModel)]="fecha" (change)="recargar()" /></div>
+    <div><label class="form-label small mb-0">Origen de las órdenes</label>
+      <select class="form-select form-select-sm" name="origen" [(ngModel)]="origen" (change)="recargar()">
+        <option value="">Todas</option><option value="POS">Solo POS (reales)</option><option value="SIMULADA">Solo simuladas (demo)</option></select></div>
+  </div>
+  @if (mensaje()) { <div class="alert alert-danger py-2 small">{{ mensaje() }}</div> }
+
+  @if (ind(); as i) {
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
+        <div class="small text-secondary text-uppercase">Tiempo en cola</div>
+        <div class="fs-3 fw-semibold">{{ mmss(i.tiempo_en_cola.real) }}</div>
+        <div class="small text-secondary">{{ i.ordenes_completas }} órdenes entregadas</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
+        <div class="small text-secondary text-uppercase">Tiempo operacional</div>
+        <div class="fs-3 fw-semibold">{{ mmss(i.tiempo_operacional.real) }}</div>
+        <div class="small">@if (i.tiempo_operacional.esperado !== null) {
+          <span class="badge" [class]="clase(i.tiempo_operacional.semaforo)">{{ pct(i.tiempo_operacional.porcentual) }}</span>
+          <span class="text-secondary"> esp. {{ mmss(i.tiempo_operacional.esperado) }}</span> } @else { <span class="text-secondary">sin datos</span> }</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
+        <div class="small text-secondary text-uppercase">Tiempo de entrega</div>
+        <div class="fs-3 fw-semibold">{{ mmss(i.tiempo_entrega.real) }}</div>
+        <div class="small">@if (i.tiempo_entrega.esperado !== null) {
+          <span class="badge" [class]="clase(i.tiempo_entrega.semaforo)">{{ pct(i.tiempo_entrega.porcentual) }}</span>
+          <span class="text-secondary"> esp. {{ mmss(i.tiempo_entrega.esperado) }}</span> } @else { <span class="text-secondary">sin datos</span> }</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
+        <div class="small text-secondary text-uppercase">Merma por caducidad</div>
+        <div class="fs-3 fw-semibold">{{ i.merma.porcentaje === null ? '—' : i.merma.porcentaje + ' %' }}</div>
+        <div class="small text-secondary">{{ i.merma.bolsas }} de {{ i.merma.entregadas }} bolsas entregadas</div></div></div></div>
+    </div>
+    <p class="small text-secondary mt-n2">Lo esperado de una orden es la ruta crítica esperada de sus productos (sin espera en cola).</p>
+  }
+
+  <ul class="nav nav-tabs mb-3">
+    @for (p of pestanas; track p.id) {
+      <li class="nav-item"><button class="nav-link" type="button" [class.active]="pestana() === p.id" (click)="ir(p.id)">{{ p.titulo }}</button></li>
+    }
+  </ul>
+
+  @switch (pestana()) {
+    @case ('estadisticas') {
+      <div class="row g-2 align-items-end mb-2">
+        <div class="col-auto"><label class="form-label small mb-0">Medida</label>
+          <select class="form-select form-select-sm" name="medida" [(ngModel)]="medida" (change)="ajustarDimension(); cargarEstadisticas()">
+            @for (m of medidasLista; track m[0]) { <option [value]="m[0]">{{ m[1] }}</option> }</select></div>
+        <div class="col-auto"><label class="form-label small mb-0">Agrupar por</label>
+          <select class="form-select form-select-sm" name="por" [(ngModel)]="por" (change)="cargarEstadisticas()">
+            @for (d of dimensionesDisponibles(); track d[0]) { <option [value]="d[0]">{{ d[1] }}</option> }</select></div>
+        <div class="col-auto"><button class="btn btn-sm btn-outline-success" type="button" (click)="exportar('reportes/estadisticas/',
+          { medida: medida, por: por, fecha: fecha, origen: origen }, 'estadisticas_' + medida + '_' + por + '_' + fecha + '.csv')">Exportar CSV</button></div>
+      </div>
+      @if (est(); as e) {
+        <p class="small text-secondary">{{ e.descripcion }} · en segundos (mm:ss entre paréntesis)</p>
+        <div class="table-responsive">
+          <table class="table table-hover table-sm align-middle">
+            <thead><tr><th>{{ dimensiones[por] }}</th><th class="text-end">n</th><th class="text-end">Promedio</th><th class="text-end">Mediana</th>
+              <th class="text-end">Desv. estándar</th><th class="text-end">Percentil 90</th><th class="text-end">Mín.</th><th class="text-end">Máx.</th><th style="width: 30%">Promedio</th></tr></thead>
+            <tbody>
+              @for (f of e.filas; track f.grupo) {
+                <tr><td>{{ f.grupo }}</td><td class="text-end">{{ f.n }}</td>
+                  <td class="text-end">{{ f.promedio.toFixed(1) }} ({{ mmss(f.promedio) }})</td>
+                  <td class="text-end">{{ f.mediana.toFixed(1) }}</td><td class="text-end">{{ f.desviacion_estandar.toFixed(1) }}</td>
+                  <td class="text-end">{{ f.percentil_90.toFixed(1) }}</td><td class="text-end">{{ f.minimo.toFixed(0) }}</td>
+                  <td class="text-end">{{ f.maximo.toFixed(0) }}</td>
+                  <td><div class="progress" style="height: 14px" role="progressbar" [attr.aria-label]="'Promedio ' + f.grupo">
+                    <div class="progress-bar" [style.width.%]="ancho(f.promedio, maximoPromedio())"></div></div></td></tr>
+              } @empty { <tr><td colspan="9" class="text-secondary">Sin datos para la fecha elegida</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+
+    @case ('acumulacion') {
+      <p class="small text-secondary">Máximo de lotes esperando en la cola de cada estación, por franjas de {{ acum()?.franja_minutos ?? 15 }} minutos.</p>
+      @for (e of acum()?.estaciones ?? []; track e.estacion) {
+        <div class="card mb-3"><div class="card-header py-1"><strong>{{ e.estacion }}</strong></div>
+          <div class="card-body py-2">
+            @for (f of e.franjas; track f.desde) {
+              <div class="d-flex align-items-center small mb-1">
+                <span style="width: 110px">{{ f.desde | date: 'HH:mm' }}–{{ f.hasta | date: 'HH:mm' }}</span>
+                <div class="progress flex-grow-1" style="height: 14px" role="progressbar" [attr.aria-label]="'Acumulación ' + e.estacion">
+                  <div class="progress-bar bg-warning" [style.width.%]="ancho(f.maximo, maxAcum())"></div></div>
+                <span class="ms-2" style="width: 170px">máx. {{ f.maximo }} · al cierre {{ f.al_cierre }}</span>
+              </div>
+            } @empty { <span class="text-secondary small">Sin actividad en la fecha elegida</span> }
+          </div></div>
+      }
+    }
+
+    @case ('ruta') {
+      <div class="row g-3">
+        <div class="col-lg-4">
+          <h2 class="h6">Órdenes de la fecha</h2>
+          <div class="list-group">
+            @for (o of ordenes(); track o.id) {
+              <button class="list-group-item list-group-item-action" type="button" [class.active]="o.id === ordenSel()" (click)="verRuta(o.id)">
+                #{{ o.id }} · {{ o.hora_llegada | date: 'HH:mm:ss' }} ·
+                @for (i of o.items; track i.item) { {{ i.cantidad }}×{{ i.item }} }
+                <span class="float-end">{{ mmss(o.tiempos.tiempo_entrega) }}</span></button>
+            } @empty { <div class="text-secondary small">Sin órdenes en la fecha</div> }
+          </div>
+        </div>
+        <div class="col-lg-8">
+          @if (ruta(); as r) {
+            <h2 class="h6">Ruta crítica de la orden #{{ r.orden }} ({{ r.franja }})</h2>
+            @if (r.real; as real) {
+              <p class="small mb-1">Real: <strong>{{ mmss(real.total) }}</strong> @if (r.esperada) { · Esperada: <strong>{{ mmss(r.esperada.total) }}</strong> }
+                @if (r.diferencia_segundos !== null && r.diferencia_segundos !== undefined) { · Diferencia: <strong>{{ r.diferencia_segundos > 0 ? '+' : '' }}{{ mmss(r.diferencia_segundos < 0 ? -r.diferencia_segundos : r.diferencia_segundos) }}</strong> }</p>
+              <table class="table table-hover table-sm small">
+                <thead><tr><th>Paso</th><th>Tarea</th><th>Estación</th><th class="text-end">Espera</th><th class="text-end">En estación</th><th class="text-end">Tramo</th></tr></thead>
+                <tbody>@for (c of real.camino; track c.paso) {
+                  <tr><td>{{ c.paso }}</td><td>{{ c.tarea }}</td><td>{{ c.estacion }}</td><td class="text-end">{{ mmss(c.espera) }}</td>
+                    <td class="text-end">{{ mmss(c.en_estacion) }}</td><td class="text-end">{{ mmss(c.tramo) }}</td></tr> }</tbody>
+              </table>
+              <div class="small mb-1">Aporte de cada estación al tiempo total (real):</div>
+              @for (a of aportes(real.aporte_por_estacion); track a[0]) {
+                <div class="d-flex align-items-center small mb-1"><span style="width: 100px">{{ a[0] }}</span>
+                  <div class="progress flex-grow-1" style="height: 14px" role="progressbar" [attr.aria-label]="'Aporte ' + a[0]">
+                    <div class="progress-bar" [style.width.%]="a[1]"></div></div><span class="ms-2">{{ a[1].toFixed(1) }} %</span></div>
+              }
+            } @else { <p class="text-secondary small">La orden aún no termina: solo se muestra la ruta esperada.</p> }
+            @if (r.esperada; as esp) {
+              <div class="small mt-3">Ruta esperada ({{ r.producto_esperado }}): {{ nombresRuta(esp.camino) }} = <strong>{{ mmss(esp.total) }}</strong></div>
+            }
+          } @else { <p class="text-secondary">Elija una orden para ver su ruta crítica real y la esperada.</p> }
+        </div>
+      </div>
+    }
+
+    @case ('comparacion') {
+      @if (cmp(); as c) {
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+          <span class="small text-secondary">Semáforo: verde hasta {{ c.semaforo.verde * 100 }} % sobre lo esperado, amarillo hasta {{ c.semaforo.amarillo * 100 }} %, rojo sobre eso.</span>
+          @for (s of ['tiempos', 'tandas', 'inventario']; track s) {
+            <button class="btn btn-sm btn-outline-success" type="button"
+                    (click)="exportar('reportes/comparacion/', { fecha: fecha, seccion: s, origen: origen }, 'comparacion_' + s + '_' + fecha + '.csv')">CSV {{ s }}</button>
+          }
+        </div>
+
+        <h2 class="h6">Tiempos por tarea</h2>
+        <table class="table table-hover table-sm small">
+          <thead><tr><th>Producto</th><th>Tarea</th><th>Estación</th><th>Franja</th><th class="text-end">n</th><th class="text-end">Real (s)</th>
+            <th class="text-end">Esperado (s)</th><th class="text-end">Desv.</th><th class="text-end">Desv. %</th><th>Semáforo</th></tr></thead>
+          <tbody>@for (f of c.tiempos.por_tarea; track f.tarea + f.tipo_franja) {
+            <tr><td>{{ f.producto }}</td><td>{{ f.tarea }}</td><td>{{ f.estacion }}</td><td>{{ f.tipo_franja }}</td><td class="text-end">{{ f.n }}</td>
+              <td class="text-end">{{ f.real }}</td><td class="text-end">{{ f.esperado }}</td><td class="text-end">{{ f.absoluta }}</td>
+              <td class="text-end">{{ pct(f.porcentual) }}</td><td><span class="badge" [class]="clase(f.semaforo)">{{ f.semaforo }}</span></td></tr>
+          } @empty { <tr><td colspan="10" class="text-secondary">Sin datos</td></tr> }</tbody>
+        </table>
+
+        <div class="row">
+          <div class="col-lg-6"><h2 class="h6">Por estación</h2>
+            <table class="table table-hover table-sm small"><thead><tr><th>Estación</th><th class="text-end">Real</th><th class="text-end">Esperado</th><th class="text-end">Desv. %</th><th>Semáforo</th></tr></thead>
+              <tbody>@for (f of c.tiempos.por_estacion; track f.estacion) {
+                <tr><td>{{ f.estacion }}</td><td class="text-end">{{ f.real }}</td><td class="text-end">{{ f.esperado }}</td><td class="text-end">{{ pct(f.porcentual) }}</td>
+                  <td><span class="badge" [class]="clase(f.semaforo)">{{ f.semaforo }}</span></td></tr> }</tbody></table></div>
+          <div class="col-lg-6"><h2 class="h6">Por franja (punta / valle)</h2>
+            <table class="table table-hover table-sm small"><thead><tr><th>Franja</th><th class="text-end">Real</th><th class="text-end">Esperado</th><th class="text-end">Desv. %</th><th>Semáforo</th></tr></thead>
+              <tbody>@for (f of c.tiempos.por_franja; track f.tipo_franja) {
+                <tr><td>{{ f.tipo_franja }}</td><td class="text-end">{{ f.real }}</td><td class="text-end">{{ f.esperado }}</td><td class="text-end">{{ pct(f.porcentual) }}</td>
+                  <td><span class="badge" [class]="clase(f.semaforo)">{{ f.semaforo }}</span></td></tr> }</tbody></table></div>
+        </div>
+
+        <h2 class="h6 mt-3">Tandas planificadas frente a producidas</h2>
+        <table class="table table-hover table-sm small">
+          <thead><tr><th>Insumo</th><th>Franja</th><th>Estado</th><th class="text-end">Planificadas</th><th class="text-end">Iniciadas</th><th class="text-end">Producidas</th>
+            <th class="text-end">Desv.</th><th class="text-end">Desv. %</th><th>Semáforo</th>
+            <th class="text-end">Tanda real / esp. (s)</th><th class="text-end">Por porción real / esp. (s)</th></tr></thead>
+          <tbody>@for (f of c.tandas; track f.insumo + f.franja) {
+            <tr><td>{{ f.insumo }}</td><td>{{ f.franja }}</td><td>{{ f.estado }}</td><td class="text-end">{{ f.planificadas }}</td><td class="text-end">{{ f.iniciadas }}</td>
+              <td class="text-end">{{ f.producidas }}</td><td class="text-end">{{ f.absoluta ?? '—' }}</td><td class="text-end">{{ pct(f.porcentual) }}</td>
+              <td><span class="badge" [class]="clase(f.semaforo)">{{ f.semaforo }}</span></td>
+              <td class="text-end">{{ f.duracion_tanda_real ?? '—' }} / {{ f.duracion_tanda_esperada ?? '—' }}</td>
+              <td class="text-end">{{ f.segundos_por_porcion_real ?? '—' }} / {{ f.segundos_por_porcion_esperado ?? '—' }}</td></tr>
+          } @empty { <tr><td colspan="11" class="text-secondary">Sin proyección para la fecha</td></tr> }</tbody>
+        </table>
+
+        <h2 class="h6 mt-3">Inventario: entregado, utilizado, saldo y merma</h2>
+        <table class="table table-hover table-sm small">
+          <thead><tr><th>Insumo</th><th>Franja</th><th class="text-end">Entregado</th><th class="text-end">Esperado (bolsas)</th><th class="text-end">Utilizado</th>
+            <th class="text-end">Saldo</th><th>Situación</th><th class="text-end">Merma (porc.)</th><th class="text-end">Merma (bolsas)</th><th class="text-end">Desv. %</th><th>Semáforo</th></tr></thead>
+          <tbody>@for (f of c.inventario; track f.insumo + f.franja) {
+            <tr><td>{{ f.insumo }}</td><td>{{ f.franja }}</td><td class="text-end">{{ f.entregado ?? '—' }}</td><td class="text-end">{{ f.bolsas_esperadas }}</td>
+              <td class="text-end">{{ f.utilizado }}</td><td class="text-end">{{ f.saldo ?? '—' }}</td><td>{{ f.situacion }}</td>
+              <td class="text-end">{{ f.merma_porciones }}</td><td class="text-end">{{ f.merma_bolsas }}</td><td class="text-end">{{ pct(f.porcentual) }}</td>
+              <td><span class="badge" [class]="clase(f.semaforo)">{{ f.semaforo }}</span></td></tr>
+          } @empty { <tr><td colspan="11" class="text-secondary">Sin proyección para la fecha</td></tr> }</tbody>
+        </table>
+      }
+    }
+  }
+</div>

@@ -1,0 +1,220 @@
+<div class="container-fluid py-3">
+  <!-- Indicadores del turno -->
+  @if (ind(); as i) {
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
+        <div class="small text-secondary text-uppercase">Órdenes en curso</div>
+        <div class="fs-3 fw-semibold">{{ i.ordenes_en_curso }}</div>
+        <div class="small text-secondary">{{ i.ordenes }} hoy · {{ i.ordenes_completas }} entregadas</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
+        <div class="small text-secondary text-uppercase">Tiempo de entrega (prom.)</div>
+        <div class="fs-3 fw-semibold">{{ mmss(i.tiempo_entrega.real) }}</div>
+        <div class="small">@if (i.tiempo_entrega.esperado !== null) {
+          <span class="badge" [class]="clase(i.tiempo_entrega.semaforo)">{{ pct(i.tiempo_entrega.porcentual) }}</span>
+          <span class="text-secondary"> esperado {{ mmss(i.tiempo_entrega.esperado) }}</span> }
+          @else { <span class="text-secondary">sin órdenes entregadas</span> }</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
+        <div class="small text-secondary text-uppercase">Tiempo en cola (prom.)</div>
+        <div class="fs-3 fw-semibold">{{ mmss(i.tiempo_en_cola.real) }}</div>
+        <div class="small text-secondary">desde la llegada hasta la primera tarea</div></div></div></div>
+      <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
+        <div class="small text-secondary text-uppercase">Alertas activas</div>
+        <div class="fs-3 fw-semibold" [class.text-danger]="i.alertas_rojas > 0">{{ i.alertas_rojas + i.alertas_cola }}</div>
+        <div class="small text-secondary">{{ i.alertas_rojas }} en rojo · {{ i.alertas_cola }} por espera · {{ marcas().length }} marcas por revisar</div></div></div></div>
+    </div>
+  }
+
+  <!-- Alertas -->
+  <section class="mb-4">
+    <h1 class="h5">Alertas en vivo</h1>
+    @for (a of alertas(); track a.tipo + a.lote) {
+      <div class="alert py-2 small mb-1" [class.alert-danger]="a.tipo === 'ROJO'" [class.alert-warning]="a.tipo === 'COLA'">
+        <strong>{{ a.estacion }}</strong> · orden #{{ a.orden }} · {{ a.detalle }}
+      </div>
+    } @empty { <div class="text-secondary small">Sin alertas: todas las estaciones dentro de lo esperado.</div> }
+  </section>
+
+  <div class="row g-4">
+    <!-- Dotación y recomendación -->
+    <section class="col-lg-6">
+      <h2 class="h6">Dotación por estación</h2>
+      <p class="text-secondary small mb-2">Cantidad de personas por estación (no se identifica a los trabajadores).</p>
+      <table class="table table-hover table-sm align-middle">
+        <thead><tr><th>Estación</th><th class="text-end">Lotes pendientes</th><th style="width: 170px">Dotación</th></tr></thead>
+        <tbody>
+          @for (e of estaciones(); track e.id) {
+            <tr>
+              <td>{{ e.nombre }}</td><td class="text-end">{{ e.lotes_pendientes }}</td>
+              <td>
+                <div class="input-group input-group-sm">
+                  <input class="form-control" type="number" min="1" max="50" [name]="'dot' + e.id"
+                         [ngModel]="dotaciones[e.id] ?? e.capacidad_personal" (ngModelChange)="dotaciones[e.id] = $event" />
+                  <button class="btn btn-outline-primary" type="button" (click)="guardarDotacion(e)">Registrar</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <h2 class="h6 mt-3">Recomendación para el día</h2>
+      <div class="row g-2 align-items-end mb-2">
+        <div class="col-auto"><label class="form-label small mb-0">Fecha</label>
+          <input class="form-control form-control-sm" type="date" name="fecha" [(ngModel)]="fecha" (change)="cargarRecomendaciones()" /></div>
+        <div class="col-auto"><label class="form-label small mb-0">Origen</label>
+          <select class="form-select form-select-sm" name="origen" [(ngModel)]="origen" (change)="cargarRecomendaciones()">
+            <option value="">Todas</option><option value="POS">Solo POS</option><option value="SIMULADA">Solo simuladas</option></select></div>
+        <div class="col-auto"><button class="btn btn-sm btn-outline-secondary" type="button" (click)="usarFecha(hoy())">Hoy</button>
+          <button class="btn btn-sm btn-outline-secondary ms-1" type="button" (click)="usarFecha(ayer())">Ayer</button>
+          <button class="btn btn-sm btn-outline-primary ms-1" type="button" (click)="guardarResumen()">Guardar resumen</button></div>
+      </div>
+      @if (rec(); as r) {
+        @for (x of r.recomendaciones; track x.estacion + x.franja) {
+          <div class="alert alert-warning py-2 small mb-1">
+            <strong>{{ x.recomendacion }}</strong>
+            <div class="text-secondary">Respaldo: utilización {{ x.utilizacion }} % (umbral {{ r.umbral_utilizacion }} %)
+              · {{ x.motivos.join(' · ') }}</div>
+          </div>
+        } @empty { <div class="text-secondary small">Sin recomendaciones de refuerzo para esta fecha.</div> }
+
+        <details class="mt-2"><summary class="small">Datos de respaldo por estación y franja</summary>
+          <table class="table table-hover table-sm small mt-1">
+            <thead><tr><th>Estación</th><th>Franja</th><th class="text-end">Utilización</th><th class="text-end">Espera prom.</th>
+              <th class="text-end">Lotes</th><th class="text-end">Dotación</th></tr></thead>
+            <tbody>@for (f of r.filas; track f.estacion + f.franja) {
+              <tr><td>{{ f.estacion }}</td><td>{{ f.franja }}</td><td class="text-end">{{ f.utilizacion }} %</td>
+                <td class="text-end">{{ mmss(f.espera_promedio) }}</td><td class="text-end">{{ f.lotes }}</td>
+                <td class="text-end">{{ f.dotacion }}</td></tr> }</tbody>
+          </table>
+        </details>
+
+        @if (r.dotacion.length) {
+          <h3 class="h6 mt-3">Antes y después de un cambio de dotación</h3>
+          <table class="table table-hover table-sm small">
+            <thead><tr><th>Estación</th><th>Cambio</th><th class="text-end">Antes (s/unidad)</th><th class="text-end">Después (s/unidad)</th>
+              <th class="text-end">Variación</th></tr></thead>
+            <tbody>@for (d of r.dotacion; track d.hora + d.estacion) {
+              <tr><td>{{ d.estacion }}</td><td>{{ d.dotacion_anterior }} → {{ d.dotacion_nueva }} · {{ d.hora | date: 'dd/MM HH:mm' }}</td>
+                <td class="text-end">{{ d.antes.segundos_por_unidad ?? '—' }} <span class="text-secondary">(n={{ d.antes.n }})</span></td>
+                <td class="text-end">{{ d.despues.segundos_por_unidad ?? '—' }} <span class="text-secondary">(n={{ d.despues.n }})</span></td>
+                <td class="text-end">{{ d.variacion_porcentual === null ? '—' : d.variacion_porcentual + ' %' }}</td></tr> }</tbody>
+          </table>
+        }
+      }
+    </section>
+
+    <!-- Holding y mermas -->
+    <section class="col-lg-6">
+      <h2 class="h6">Holding (producto almacenado con hora límite)</h2>
+      <table class="table table-hover table-sm align-middle small">
+        <thead><tr><th>Ítem</th><th class="text-end">Porciones</th><th>Almacenado</th><th>Hora límite</th><th class="text-end">Restante</th></tr></thead>
+        <tbody>
+          @for (h of holding(); track h.id) {
+            <tr><td>{{ h.item }}</td><td class="text-end">{{ h.cantidad }}</td>
+              <td>{{ h.hora_almacenado | date: 'HH:mm:ss' }}</td><td>{{ h.hora_merma | date: 'HH:mm:ss' }}</td>
+              <td class="text-end">{{ mmss(h.segundos_restantes) }}</td></tr>
+          } @empty { <tr><td colspan="5" class="text-secondary">Nada almacenado vigente</td></tr> }
+        </tbody>
+      </table>
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <button class="btn btn-sm btn-outline-danger" type="button" (click)="procesarMermas()">Procesar mermas vencidas</button>
+        <span class="small text-secondary">Lo vencido se registra como merma (también se procesa solo).</span>
+      </div>
+      <h3 class="h6">Inventario entregado al turno (bolsas)</h3>
+      <p class="small text-secondary mb-1">Registre las bolsas entregadas a las estaciones por franja; el saldo frente a lo utilizado se compara en la Vista 2.</p>
+      <table class="table table-hover table-sm align-middle small">
+        <thead><tr><th>Insumo</th><th>Franja</th><th class="text-end">Bolsas esperadas</th><th style="width: 170px">Entregadas</th></tr></thead>
+        <tbody>
+          @for (f of inventario(); track f.proyeccion) {
+            <tr [class.table-primary]="f.franja === franjaActual()"><td>{{ f.insumo }}</td><td>{{ f.franja }}</td>
+              <td class="text-end">{{ f.bolsas }}</td>
+              <td><div class="input-group input-group-sm">
+                <input class="form-control" type="number" min="0" [name]="'ent' + f.proyeccion" [ngModel]="f.inventario_entregado"
+                       (ngModelChange)="entregadas[f.proyeccion] = $event" />
+                <button class="btn btn-outline-primary" type="button" (click)="guardarEntregado(f)">Guardar</button></div></td></tr>
+          } @empty { <tr><td colspan="4" class="text-secondary">Sin proyección cargada (Vista 1)</td></tr> }
+        </tbody>
+      </table>
+      <h3 class="h6">Mermas registradas</h3>
+      <table class="table table-hover table-sm small">
+        <thead><tr><th>Ítem</th><th class="text-end">Porciones</th><th>Registro</th></tr></thead>
+        <tbody>
+          @for (m of mermas(); track m.id) {
+            <tr><td>{{ m.item_nombre }}</td><td class="text-end">{{ m.cantidad }}</td>
+              <td>{{ m.hora_registro | date: 'dd/MM HH:mm:ss' }}</td></tr>
+          } @empty { <tr><td colspan="3" class="text-secondary">Sin mermas</td></tr> }
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- Órdenes -->
+  <h2 class="h6 mt-4">Órdenes recientes</h2>
+  <div class="table-responsive">
+    <table class="table table-hover table-sm align-middle">
+      <thead><tr><th>Orden</th><th>Llegada</th><th>Ítems</th><th>Lotes</th><th>Entrega</th>
+        <th class="text-end">En cola</th><th class="text-end">Operacional</th><th class="text-end">Entrega</th></tr></thead>
+      <tbody>
+        @for (o of ordenes(); track o.id) {
+          <tr>
+            <td>#{{ o.id }} <span class="badge text-bg-light text-dark border">{{ o.origen }}</span></td>
+            <td>{{ o.hora_llegada | date: 'HH:mm:ss' }}</td>
+            <td>@for (i of o.items; track i.item) { <div>{{ i.cantidad }} × {{ i.item }}</div> }</td>
+            <td class="small">@for (l of o.lotes; track l.id) {
+              <div>{{ l.id }} · {{ l.tarea }} × {{ l.cantidad }} <span class="badge text-bg-secondary">{{ l.estado }}</span>
+                <button class="btn btn-link btn-sm p-0 ms-1" type="button" (click)="elegirLote(l.id)">corregir</button></div> }</td>
+            <td>@if (o.hora_entrega) { <span class="badge text-bg-success">Entregada {{ o.hora_entrega | date: 'HH:mm:ss' }}</span> }
+              @else if (o.lista_para_entrega) { <span class="badge text-bg-primary">Lista para entrega</span> }
+              @else { <span class="badge text-bg-light text-dark">En preparación</span> }</td>
+            <td class="text-end">{{ mmss(o.tiempos.tiempo_en_cola) }}</td>
+            <td class="text-end">{{ mmss(o.tiempos.tiempo_operacional) }}</td>
+            <td class="text-end">{{ mmss(o.tiempos.tiempo_entrega) }}</td>
+          </tr>
+        } @empty { <tr><td colspan="8" class="text-secondary">Aún no hay órdenes</td></tr> }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Correcciones -->
+  <h2 class="h6 mt-4">Corregir una marca</h2>
+  <form class="row g-2 align-items-end" (ngSubmit)="corregir()">
+    <div class="col-auto"><label class="form-label small">N.° de lote</label>
+      <input class="form-control form-control-sm" type="number" name="lote" [(ngModel)]="lote" required /></div>
+    <div class="col-auto"><label class="form-label small">Marca</label>
+      <select class="form-select form-select-sm" name="campo" [(ngModel)]="campo">
+        <option value="hora_inicio">Inicio</option><option value="hora_fin">Término</option></select></div>
+    <div class="col-auto"><label class="form-label small">Nueva hora (vacío = anular la marca)</label>
+      <input class="form-control form-control-sm" type="datetime-local" step="1" name="hora" [(ngModel)]="hora" /></div>
+    <div class="col"><label class="form-label small">Motivo (obligatorio)</label>
+      <input class="form-control form-control-sm" name="motivo" [(ngModel)]="motivo" required /></div>
+    <div class="col-auto"><button class="btn btn-sm btn-primary">Guardar corrección</button></div>
+  </form>
+  <p class="small text-secondary mt-1 mb-0">Dejar la hora vacía en «Término» reabre el lote; vacía en «Inicio» anula el inicio. La hora no puede ser futura
+    y la marca original queda en la bitácora.</p>
+  @if (mensaje()) { <div class="alert alert-info mt-2 py-2 small">{{ mensaje() }}</div> }
+
+  <h2 class="h6 mt-4">Marcas por revisar</h2>
+  <p class="small text-secondary mb-1">Marcas sospechosas del día: lotes abiertos más de 3 veces su tiempo esperado y lotes iniciados y terminados en menos de 5 s.</p>
+  <table class="table table-hover table-sm align-middle small">
+    <thead><tr><th>Hora</th><th>Estación</th><th>Lote</th><th>Problema</th><th></th></tr></thead>
+    <tbody>
+      @for (m of marcas(); track m.tipo + m.lote) {
+        <tr><td>{{ m.hora | date: 'HH:mm:ss' }}</td><td>{{ m.estacion }}</td>
+          <td>{{ m.lote }} · {{ m.tarea }} × {{ m.cantidad }} · orden #{{ m.orden }}</td><td>{{ m.problema }}</td>
+          <td><button class="btn btn-sm btn-outline-primary" type="button" (click)="revisarMarca(m)">
+            {{ m.tipo === 'ABIERTA' ? 'Terminar' : 'Reabrir' }}</button></td></tr>
+      } @empty { <tr><td colspan="5" class="text-secondary">No hay marcas sospechosas</td></tr> }
+    </tbody>
+  </table>
+
+  <h2 class="h6 mt-4">Correcciones y cambios de dotación registrados</h2>
+  <table class="table table-hover table-sm small">
+    <thead><tr><th>Hora</th><th>Evento</th><th>Estación</th><th>Lote</th><th>Usuario</th><th>Detalle</th></tr></thead>
+    <tbody>
+      @for (b of revisar(); track b.id) {
+        <tr><td>{{ b.hora_servidor | date: 'dd/MM HH:mm:ss' }}</td><td>{{ b.tipo_evento }}</td><td>{{ b.estacion_nombre }}</td>
+          <td>{{ b.actividad_tarea ?? '—' }}</td><td>{{ b.usuario_nombre ?? '—' }}</td><td>{{ b.motivo_correccion }}</td></tr>
+      } @empty { <tr><td colspan="6" class="text-secondary">Sin correcciones registradas</td></tr> }
+    </tbody>
+  </table>
+</div>
