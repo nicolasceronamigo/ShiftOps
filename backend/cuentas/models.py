@@ -6,6 +6,7 @@ por eso el modelo extiende AbstractBaseUser, que agrega las columnas
 password y last_login.
 """
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.contrib.auth.password_validation import validate_password
 from django.db import models
 
 
@@ -19,10 +20,18 @@ class Rol(models.TextChoices):
 
 class UsuarioManager(BaseUserManager):
     """Crea usuarios por `nombre` (no por correo) con la contraseña guardada como hash PBKDF2."""
-    def create_user(self, nombre, password=None, rol=Rol.PANTALLA, **extra):
+    def create_user(self, nombre, password=None, rol=Rol.PANTALLA, validar_clave=True, **extra):
+        """Crea el usuario y guarda su contraseña como hash.
+
+        Por defecto se exigen los validadores de contraseña de Django (AUTH_PASSWORD_VALIDATORS: largo mínimo,
+        no demasiado común, no solo numérica y no parecida al nombre); si no se cumplen se lanza ValidationError.
+        `validar_clave=False` existe solo para las cuentas de demostración de `cargar_demo`, que son de desarrollo local.
+        """
         if not nombre:
             raise ValueError("El usuario debe tener nombre")
         usuario = self.model(nombre=nombre, rol=rol, **extra)
+        if validar_clave:
+            validate_password(password, user=usuario)
         usuario.set_password(password)  # guarda el hash, no la contraseña
         usuario.save(using=self._db)
         return usuario
